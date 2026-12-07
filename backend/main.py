@@ -1,70 +1,101 @@
-
 import os
 from flask import request, jsonify
+from sqlalchemy.exc import IntegrityError
+from werkzeug.exceptions import HTTPException
 from config import app, db
 from models import Contact
 
+
+# ---------- Manejo global de errores ----------
+
+@app.errorhandler(HTTPException)
+def handle_http_error(error):
+    # Errores HTTP conocidos (404, 405, 415...) siempre en JSON, nunca en HTML
+    return jsonify({"message": error.description}), error.code
+
+
+@app.errorhandler(Exception)
+def handle_unexpected_error(error):
+    # El detalle queda solo en el log del servidor; al cliente, un mensaje genérico
+    db.session.rollback()
+    app.logger.exception("Error inesperado")
+    return jsonify({"message": "Ocurrió un error interno. Intenta de nuevo más tarde."}), 500
+
+
+def save_changes():
+    # Guarda en la base de datos. Si el email ya existe, deshace y avisa sin exponer detalles.
+    try:
+        db.session.commit()
+        return None
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"message": "Ya existe un contacto con ese email."}), 409
+
+
+# ---------- Rutas ----------
+
 @app.route("/contacts", methods=["GET"])
 def get_contacts():
-   contacts = Contact.query.all()
-   json_contacts = list(map(lambda x: x.to_json(), contacts))
-   return jsonify({"contacts": json_contacts})
+    contacts = Contact.query.all()
+    json_contacts = [contact.to_json() for contact in contacts]
+    return jsonify({"contacts": json_contacts})
+
 
 @app.route("/create_contact", methods=["POST"])
 def create_contact():
-   first_name = request.json.get("firstName") 
-   last_name = request.json.get("lastName")
-   email = request.json.get("email")
+    first_name = request.json.get("firstName")
+    last_name = request.json.get("lastName")
+    email = request.json.get("email")
 
-   if not first_name or not last_name or not email:
-      return (
-         jsonify({"message": "You must include a first name, last name and email"}), 
-         400,
-      )
-   
-   new_contact = Contact(first_name=first_name, last_name=last_name, email=email)
-   try:
-      db.session.add(new_contact)
-      db.session.commit()
-   except Exception as e:
-      return jsonify({"message": str(e)}), 400   
-   
-   return jsonify({"message": "User created!"}), 201
+    if not first_name or not last_name or not email:
+        return jsonify({"message": "Debes ingresar nombre, apellido y email."}), 400
+
+    new_contact = Contact(first_name=first_name, last_name=last_name, email=email)
+    db.session.add(new_contact)
+
+    error = save_changes()
+    if error:
+        return error
+
+    return jsonify({"message": "Contacto creado."}), 201
+
 
 @app.route("/update_contact/<int:user_id>", methods=["PATCH"])
 def update_contact(user_id):
-   contact = Contact.query.get(user_id)
+    contact = db.session.get(Contact, user_id)
 
-   if not contact:
-      return jsonify({"message": "User not found"}), 404
-   
-   data = request.json
-   contact.first_name = data.get("firstName", contact.first_name)
-   contact.last_name = data.get("lastName", contact.last_name)
-   contact.email = data.get("email", contact.email)
+    if not contact:
+        return jsonify({"message": "Contacto no encontrado."}), 404
 
-   db.session.commit()
+    data = request.json
+    contact.first_name = data.get("firstName", contact.first_name)
+    contact.last_name = data.get("lastName", contact.last_name)
+    contact.email = data.get("email", contact.email)
 
-   return jsonify({"message": "User updated!"}), 200
+    error = save_changes()
+    if error:
+        return error
+
+    return jsonify({"message": "Contacto actualizado."}), 200
+
 
 @app.route("/delete_contact/<int:user_id>", methods=["DELETE"])
 def delete_contact(user_id):
-   contact = Contact.query.get(user_id)
+    contact = db.session.get(Contact, user_id)
 
-   if not contact:
-      return jsonify({"Message": "User not found!"}), 404
+    if not contact:
+        return jsonify({"message": "Contacto no encontrado."}), 404
 
-   db.session.delete(contact)
-   db.session.commit()
+    db.session.delete(contact)
+    db.session.commit()
 
-   return jsonify({"message": "User deleted!"}), 200   
-
+    return jsonify({"message": "Contacto eliminado."}), 200
 
 
 if __name__ == "__main__":
     with app.app_context():
-       db.create_all()
+        db.create_all()
+    # El modo debug solo se activa si .env lo pide explícitamente
     debug_mode = os.getenv("FLASK_DEBUG", "0") == "1"
     app.run(debug=debug_mode)
- 
-
+    
