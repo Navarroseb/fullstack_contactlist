@@ -1,3 +1,5 @@
+
+import os
 from flask import request, jsonify
 from config import app, db
 from models import Contact
@@ -62,6 +64,7 @@ def delete_contact(user_id):
 if __name__ == "__main__":
     with app.app_context():
        db.create_all()
-    app.run(debug=True)
+    debug_mode = os.getenv("FLASK_DEBUG", "0") == "1"
+    app.run(debug=debug_mode)
  
 
