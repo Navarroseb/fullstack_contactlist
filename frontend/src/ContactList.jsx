@@ -1,49 +1,45 @@
-import React from "react"
-import './index.css'
+const getInitials = (contact) =>
+  `${contact.firstName.charAt(0)}${contact.lastName.charAt(0)}`.toUpperCase()
 
-const ContactList = ({contacts, updateContact, updateCallback}) => {
-    const onDelete = async (id) => {
-        try {
-            const options = {
-                method: "DELETE"
-            }
-            const response = await fetch(`http://127.0.0.1:5000/delete_contact/${id}`, options)
-            if (response.status === 200) {
-                updateCallback()
-            } else {
-                console.error("Failed to delete")
-            }
-        } catch(error) {
-            alert(error)
-        }
-    }
-
-    return <div>
-        <h2>Contacts</h2>
-        <table>
-            <thead>
-                <tr>
-                    <th>First Name</th>
-                    <th>Last Name</th>
-                    <th>Email</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                {contacts.map((contact) => (
-                    <tr key={contact.id}>
-                        <td>{contact.firstName}</td>
-                        <td>{contact.lastName}</td>
-                        <td>{contact.email}</td>
-                        <td>
-                            <button onClick={() => updateContact(contact)}>Update</button>
-                            <button onClick={() => onDelete(contact.id)}>Delete</button>
-                        </td>
-                    </tr>
-                ))}
-            </tbody>
-        </table>
-    </div>
+const ContactList = ({ contacts, onEdit, onDelete }) => {
+  return (
+    <table className="contacts-table">
+      <thead>
+        <tr>
+          <th>Nombre</th>
+          <th>Email</th>
+          <th className="actions-col">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {contacts.map((contact) => (
+          <tr key={contact.id}>
+            <td>
+              <div className="person">
+                <span className="avatar" aria-hidden="true">
+                  {getInitials(contact)}
+                </span>
+                <span className="person-name">
+                  {contact.firstName} {contact.lastName}
+                </span>
+              </div>
+            </td>
+            <td className="email">{contact.email}</td>
+            <td>
+              <div className="actions">
+                <button className="btn btn-secondary btn-sm" onClick={() => onEdit(contact)}>
+                  Editar
+                </button>
+                <button className="btn btn-danger btn-sm" onClick={() => onDelete(contact)}>
+                  Eliminar
+                </button>
+              </div>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
 }
 
 export default ContactList
