@@ -4,6 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from werkzeug.exceptions import HTTPException
 from config import app, db
 from models import Contact
+from validators import validate_contact
 
 
 # ---------- Manejo global de errores ----------
@@ -43,14 +44,15 @@ def get_contacts():
 
 @app.route("/create_contact", methods=["POST"])
 def create_contact():
-    first_name = request.json.get("firstName")
-    last_name = request.json.get("lastName")
-    email = request.json.get("email")
+    data, error = validate_contact(request.get_json(silent=True))
+    if error:
+        return jsonify({"message": error}), 400
 
-    if not first_name or not last_name or not email:
-        return jsonify({"message": "Debes ingresar nombre, apellido y email."}), 400
-
-    new_contact = Contact(first_name=first_name, last_name=last_name, email=email)
+    new_contact = Contact(
+        first_name=data["firstName"],
+        last_name=data["lastName"],
+        email=data["email"],
+    )
     db.session.add(new_contact)
 
     error = save_changes()
@@ -67,7 +69,10 @@ def update_contact(user_id):
     if not contact:
         return jsonify({"message": "Contacto no encontrado."}), 404
 
-    data = request.json
+    data, error = validate_contact(request.get_json(silent=True), partial=True)
+    if error:
+        return jsonify({"message": error}), 400
+
     contact.first_name = data.get("firstName", contact.first_name)
     contact.last_name = data.get("lastName", contact.last_name)
     contact.email = data.get("email", contact.email)
@@ -98,4 +103,3 @@ if __name__ == "__main__":
     # El modo debug solo se activa si .env lo pide explícitamente
     debug_mode = os.getenv("FLASK_DEBUG", "0") == "1"
     app.run(debug=debug_mode)
-    
