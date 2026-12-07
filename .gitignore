@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Base de datos local
+*.db
+instance/
+
+# Variables de entorno
+.env
